@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MSCI Japan リバランスモニター</title>
+<title>MSCI Japan リバランスモニター — TOP10</title>
 <style>
   :root {
     --bg: #0f172a;
@@ -230,7 +230,7 @@
 <div class="container">
   <!-- ヘッダー -->
   <div class="header">
-    <h1>MSCI Japan <span>リバランスモニター</span></h1>
+    <h1>MSCI Japan <span>リバランスモニター</span> — TOP10</h1>
     <div class="header-meta">
       <div id="genTime">-</div>
       <div id="dataSource">データソース: -</div>
@@ -263,10 +263,10 @@
   <!-- タブ -->
   <div class="tabs">
     <button class="tab-btn active" onclick="switchTab('additions')">
-      追加候補 <span class="badge" id="addCount">0</span>
+      採用されそうTOP10 <span class="badge" id="addCount">0</span>
     </button>
     <button class="tab-btn" onclick="switchTab('removals')">
-      除外候補 <span class="badge" id="rmCount">0</span>
+      除外されそうTOP10 <span class="badge" id="rmCount">0</span>
     </button>
     <button class="tab-btn" onclick="switchTab('fif-overview')">
       FIF分析
@@ -287,6 +287,7 @@
       <table>
         <thead>
           <tr>
+            <th>#</th>
             <th onclick="sortTable('additions','code')">コード <span class="sort-arrow"></span></th>
             <th onclick="sortTable('additions','name')">銘柄名</th>
             <th onclick="sortTable('additions','price')">株価</th>
@@ -310,6 +311,7 @@
       <table>
         <thead>
           <tr>
+            <th>#</th>
             <th onclick="sortTable('removals','code')">コード <span class="sort-arrow"></span></th>
             <th onclick="sortTable('removals','name')">銘柄名</th>
             <th onclick="sortTable('removals','price')">株価</th>
@@ -352,7 +354,7 @@
   <!-- ステータスバー -->
   <div class="status-bar">
     <span id="statusText">データ読込中...</span>
-    <span>MSCI Japan Standard Index Monitor v2.0</span>
+    <span>MSCI Japan Standard Index Monitor v2.1 — TOP10</span>
   </div>
 </div>
 
@@ -467,13 +469,24 @@ function renderAll() {
   const netPct = appData.meta.passive_assumption.net_flow_pct;
   document.getElementById('netFlowPct').textContent = (netPct * 100).toFixed(0) + '%';
 
+  // TOP10にスライス（フロー金額の絶対値降順でソート後、上位10件）
+  const addSorted = [...appData.additions].sort((a, b) =>
+    Math.abs(b.estimated_flow_amount || 0) - Math.abs(a.estimated_flow_amount || 0)
+  );
+  const rmSorted = [...appData.removals].sort((a, b) =>
+    Math.abs(b.estimated_flow_amount || 0) - Math.abs(a.estimated_flow_amount || 0)
+  );
+  const TOP_N = 10;
+  appData._addTop = addSorted.slice(0, TOP_N);
+  appData._rmTop = rmSorted.slice(0, TOP_N);
+
   // カウント
-  document.getElementById('addCount').textContent = appData.additions.length;
-  document.getElementById('rmCount').textContent = appData.removals.length;
+  document.getElementById('addCount').textContent = appData._addTop.length;
+  document.getElementById('rmCount').textContent = appData._rmTop.length;
 
   // テーブル描画
-  renderTable('additions', appData.additions);
-  renderTable('removals', appData.removals);
+  renderTable('additions', appData._addTop);
+  renderTable('removals', appData._rmTop);
   renderFIFCompare();
 }
 
@@ -496,6 +509,7 @@ function renderTable(type, stocks) {
     const barWidth = Math.round(Math.abs(s.estimated_flow_amount || 0) / maxFlow * 80);
 
     tr.innerHTML = `
+      <td style="color:var(--accent-light);font-weight:700;text-align:center">${idx + 1}</td>
       <td><strong>${s.code}</strong></td>
       <td>${s.name}</td>
       <td>${formatNum(s.price, 0)}</td>
@@ -520,7 +534,7 @@ function renderTable(type, stocks) {
     const detailTr = document.createElement('tr');
     detailTr.className = 'fif-detail-row hidden';
     detailTr.id = `detail-${type}-${idx}`;
-    detailTr.innerHTML = `<td colspan="10">${buildFIFDetail(s)}</td>`;
+    detailTr.innerHTML = `<td colspan="11">${buildFIFDetail(s)}</td>`;
     tbody.appendChild(detailTr);
   });
 }
@@ -573,8 +587,8 @@ function renderFIFCompare() {
   tbody.innerHTML = '';
 
   const all = [
-    ...appData.additions.map(s => ({...s, category: '追加'})),
-    ...appData.removals.map(s => ({...s, category: '除外'}))
+    ...(appData._addTop || appData.additions).map(s => ({...s, category: '追加'})),
+    ...(appData._rmTop || appData.removals).map(s => ({...s, category: '除外'}))
   ];
 
   all.forEach(s => {
@@ -646,7 +660,8 @@ function sortTable(type, key) {
     state.asc = true;
   }
 
-  const data = type === 'additions' ? appData.additions : appData.removals;
+  const dataKey = type === 'additions' ? '_addTop' : '_rmTop';
+  const data = appData[dataKey] || (type === 'additions' ? appData.additions : appData.removals);
   data.sort((a, b) => {
     const va = a[key] ?? 0;
     const vb = b[key] ?? 0;
@@ -660,8 +675,8 @@ function sortTable(type, key) {
 function exportCSV() {
   if (!appData) return;
   const all = [
-    ...appData.additions.map(s => ({...s, category: '追加候補'})),
-    ...appData.removals.map(s => ({...s, category: '除外候補'}))
+    ...(appData._addTop || appData.additions).map(s => ({...s, category: '追加候補'})),
+    ...(appData._rmTop || appData.removals).map(s => ({...s, category: '除外候補'}))
   ];
 
   const cols = ['category','code','name','price','market_cap','yf_fif','estimated_fif','nikko_fif',
