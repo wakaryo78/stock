@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.log
+logs/
+msci_data.json
+msci_data.csv
+fif_results.json

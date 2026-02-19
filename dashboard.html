@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MSCI Japan リバランスモニター</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface2: #334155;
+    --border: #475569;
+    --text: #e2e8f0;
+    --text-muted: #94a3b8;
+    --accent: #3b82f6;
+    --accent-light: #60a5fa;
+    --green: #22c55e;
+    --green-bg: rgba(34,197,94,0.1);
+    --red: #ef4444;
+    --red-bg: rgba(239,68,68,0.1);
+    --yellow: #eab308;
+    --yellow-bg: rgba(234,179,8,0.1);
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+  /* ヘッダー */
+  .header {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 20px 0; border-bottom: 1px solid var(--border); margin-bottom: 20px;
+  }
+  .header h1 { font-size: 1.5rem; }
+  .header h1 span { color: var(--accent-light); }
+  .header-meta { text-align: right; font-size: 0.85rem; color: var(--text-muted); }
+
+  /* QIRカウントダウン */
+  .qir-panel {
+    background: var(--surface); border-radius: 12px; padding: 20px;
+    margin-bottom: 20px; display: flex; gap: 30px; align-items: center;
+    border: 1px solid var(--border);
+  }
+  .qir-panel .qir-name { font-size: 1.1rem; font-weight: 600; }
+  .qir-countdown {
+    display: flex; gap: 16px;
+  }
+  .qir-countdown .countdown-item {
+    text-align: center;
+  }
+  .qir-countdown .countdown-num {
+    font-size: 2rem; font-weight: 700; color: var(--accent-light);
+  }
+  .qir-countdown .countdown-label {
+    font-size: 0.75rem; color: var(--text-muted);
+  }
+  .qir-schedule {
+    font-size: 0.85rem; color: var(--text-muted);
+  }
+
+  /* タブ */
+  .tabs {
+    display: flex; gap: 4px; margin-bottom: 16px;
+  }
+  .tab-btn {
+    background: var(--surface); color: var(--text-muted);
+    border: 1px solid var(--border); border-radius: 8px 8px 0 0;
+    padding: 10px 24px; cursor: pointer; font-size: 0.95rem;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { background: var(--surface2); }
+  .tab-btn.active {
+    background: var(--surface2); color: var(--text);
+    border-bottom-color: var(--surface2); font-weight: 600;
+  }
+  .tab-btn .badge {
+    background: var(--accent); color: #fff; border-radius: 10px;
+    padding: 1px 8px; font-size: 0.75rem; margin-left: 6px;
+  }
+
+  /* ツールバー */
+  .toolbar {
+    display: flex; gap: 12px; margin-bottom: 16px; align-items: center;
+  }
+  .search-box {
+    flex: 1; max-width: 300px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 14px; color: var(--text);
+    font-size: 0.9rem;
+  }
+  .search-box::placeholder { color: var(--text-muted); }
+  .btn {
+    background: var(--accent); color: #fff; border: none;
+    border-radius: 8px; padding: 8px 18px; cursor: pointer;
+    font-size: 0.9rem; transition: opacity 0.2s;
+  }
+  .btn:hover { opacity: 0.85; }
+  .btn-outline {
+    background: transparent; border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .btn-outline:hover { background: var(--surface); color: var(--text); }
+
+  /* テーブル */
+  .table-wrap {
+    background: var(--surface); border-radius: 12px; overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  table {
+    width: 100%; border-collapse: collapse;
+  }
+  thead th {
+    background: var(--surface2); padding: 12px 14px; text-align: left;
+    font-size: 0.8rem; color: var(--text-muted); font-weight: 600;
+    text-transform: uppercase; letter-spacing: 0.5px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap; cursor: pointer; user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th .sort-arrow { margin-left: 4px; font-size: 0.7rem; }
+  tbody td {
+    padding: 10px 14px; border-bottom: 1px solid var(--border);
+    font-size: 0.9rem; white-space: nowrap;
+  }
+  tbody tr:hover { background: rgba(59,130,246,0.05); }
+  tbody tr:last-child td { border-bottom: none; }
+
+  .num-positive { color: var(--green); }
+  .num-negative { color: var(--red); }
+  .num-warn { color: var(--yellow); }
+
+  .flow-bar {
+    display: inline-block; height: 6px; border-radius: 3px;
+    min-width: 4px; max-width: 100px; vertical-align: middle;
+    margin-left: 6px;
+  }
+  .flow-bar.buy { background: var(--green); }
+  .flow-bar.sell { background: var(--red); }
+
+  /* FIF比較バッジ */
+  .fif-compare {
+    display: inline-flex; gap: 4px; font-size: 0.8rem;
+  }
+  .fif-badge {
+    background: var(--surface2); padding: 2px 6px; border-radius: 4px;
+    font-size: 0.75rem;
+  }
+  .fif-badge.yf { border-left: 2px solid var(--accent); }
+  .fif-badge.est { border-left: 2px solid var(--green); }
+  .fif-badge.nk { border-left: 2px solid var(--yellow); }
+
+  /* FIF詳細パネル（展開表示） */
+  .fif-detail-row td {
+    padding: 0 !important; border-bottom: 1px solid var(--border);
+  }
+  .fif-detail-row.hidden { display: none; }
+  .fif-detail-content {
+    background: rgba(30,41,59,0.8); padding: 16px 24px;
+    border-left: 3px solid var(--accent);
+  }
+  .fif-detail-content h4 {
+    font-size: 0.9rem; margin-bottom: 10px; color: var(--accent-light);
+  }
+  .sh-table {
+    width: 100%; font-size: 0.82rem; margin-bottom: 12px;
+  }
+  .sh-table th {
+    background: var(--surface2); padding: 6px 10px; text-align: left;
+    font-size: 0.75rem; color: var(--text-muted);
+  }
+  .sh-table td { padding: 5px 10px; }
+  .sh-free { color: var(--green); }
+  .sh-nonfree { color: var(--red); }
+
+  .fif-summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 12px; margin-bottom: 12px;
+  }
+  .fif-summary-card {
+    background: var(--surface2); border-radius: 8px; padding: 12px;
+  }
+  .fif-summary-card .label { font-size: 0.75rem; color: var(--text-muted); }
+  .fif-summary-card .value { font-size: 1.4rem; font-weight: 700; }
+
+  /* FIF分析サマリパネル */
+  .fif-overview {
+    background: var(--surface); border-radius: 12px; padding: 20px;
+    margin-bottom: 20px; border: 1px solid var(--border);
+  }
+  .fif-overview h3 { margin-bottom: 14px; font-size: 1rem; }
+  .fif-compare-table {
+    width: 100%; border-collapse: collapse; font-size: 0.85rem;
+  }
+  .fif-compare-table th {
+    background: var(--surface2); padding: 8px 12px; text-align: left;
+    font-size: 0.75rem; color: var(--text-muted); border-bottom: 1px solid var(--border);
+  }
+  .fif-compare-table td {
+    padding: 7px 12px; border-bottom: 1px solid var(--border);
+  }
+  .fif-compare-table tr:hover { background: rgba(59,130,246,0.05); }
+
+  /* ステータスバー */
+  .status-bar {
+    margin-top: 20px; padding: 12px 0;
+    border-top: 1px solid var(--border);
+    font-size: 0.8rem; color: var(--text-muted);
+    display: flex; justify-content: space-between;
+  }
+
+  /* 展開ボタン */
+  .expand-btn {
+    background: none; border: 1px solid var(--border);
+    color: var(--text-muted); border-radius: 4px;
+    padding: 2px 8px; cursor: pointer; font-size: 0.75rem;
+    transition: all 0.2s;
+  }
+  .expand-btn:hover { color: var(--text); background: var(--surface2); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <!-- ヘッダー -->
+  <div class="header">
+    <h1>MSCI Japan <span>リバランスモニター</span></h1>
+    <div class="header-meta">
+      <div id="genTime">-</div>
+      <div id="dataSource">データソース: -</div>
+    </div>
+  </div>
+
+  <!-- QIRカウントダウン -->
+  <div class="qir-panel">
+    <div>
+      <div class="qir-name" id="qirName">-</div>
+      <div class="qir-schedule">
+        発表: <span id="qirAnnounce">-</span> ／ 実施: <span id="qirEffective">-</span>
+      </div>
+    </div>
+    <div class="qir-countdown">
+      <div class="countdown-item">
+        <div class="countdown-num" id="daysToAnnounce">-</div>
+        <div class="countdown-label">発表まで(日)</div>
+      </div>
+      <div class="countdown-item">
+        <div class="countdown-num" id="daysToEffective">-</div>
+        <div class="countdown-label">実施まで(日)</div>
+      </div>
+    </div>
+    <div style="margin-left:auto; font-size:0.85rem; color:var(--text-muted)">
+      パッシブ前提: Standard <span style="color:var(--green)">10%</span> / Small <span style="color:var(--red)">3%</span> / 純額 <span style="color:var(--accent-light)" id="netFlowPct">7%</span>
+    </div>
+  </div>
+
+  <!-- タブ -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('additions')">
+      追加候補 <span class="badge" id="addCount">0</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('removals')">
+      除外候補 <span class="badge" id="rmCount">0</span>
+    </button>
+    <button class="tab-btn" onclick="switchTab('fif-overview')">
+      FIF分析
+    </button>
+  </div>
+
+  <!-- ツールバー -->
+  <div class="toolbar">
+    <input class="search-box" type="text" placeholder="銘柄コード or 名称で検索..."
+           oninput="filterTable(this.value)">
+    <button class="btn btn-outline" onclick="exportCSV()">CSV出力</button>
+    <button class="btn btn-outline" onclick="loadJSON()">データ更新</button>
+  </div>
+
+  <!-- 追加候補タブ -->
+  <div id="tab-additions" class="tab-content active">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('additions','code')">コード <span class="sort-arrow"></span></th>
+            <th onclick="sortTable('additions','name')">銘柄名</th>
+            <th onclick="sortTable('additions','price')">株価</th>
+            <th onclick="sortTable('additions','market_cap')">時価総額</th>
+            <th onclick="sortTable('additions','yf_fif')">FIF比較</th>
+            <th onclick="sortTable('additions','fif_adj_market_cap')">FF時価</th>
+            <th onclick="sortTable('additions','adtv_value')">ADTV</th>
+            <th onclick="sortTable('additions','estimated_flow_amount')">予想フロー</th>
+            <th onclick="sortTable('additions','estimated_flow_days')">フロー日数</th>
+            <th>詳細</th>
+          </tr>
+        </thead>
+        <tbody id="additionsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 除外候補タブ -->
+  <div id="tab-removals" class="tab-content">
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortTable('removals','code')">コード <span class="sort-arrow"></span></th>
+            <th onclick="sortTable('removals','name')">銘柄名</th>
+            <th onclick="sortTable('removals','price')">株価</th>
+            <th onclick="sortTable('removals','market_cap')">時価総額</th>
+            <th onclick="sortTable('removals','yf_fif')">FIF比較</th>
+            <th onclick="sortTable('removals','fif_adj_market_cap')">FF時価</th>
+            <th onclick="sortTable('removals','adtv_value')">ADTV</th>
+            <th onclick="sortTable('removals','estimated_flow_amount')">予想フロー</th>
+            <th onclick="sortTable('removals','estimated_flow_days')">フロー日数</th>
+            <th>詳細</th>
+          </tr>
+        </thead>
+        <tbody id="removalsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- FIF分析タブ（Task 4） -->
+  <div id="tab-fif-overview" class="tab-content">
+    <div class="fif-overview">
+      <h3>FIF 3列比較表（yfinance vs 推定 vs 日興）</h3>
+      <table class="fif-compare-table">
+        <thead>
+          <tr>
+            <th>区分</th>
+            <th>コード</th>
+            <th>銘柄名</th>
+            <th>yfinance FIF</th>
+            <th>推定FIF</th>
+            <th>日興FIF</th>
+            <th>yf-推定 差分</th>
+            <th>フロー差(億)</th>
+          </tr>
+        </thead>
+        <tbody id="fifCompareBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ステータスバー -->
+  <div class="status-bar">
+    <span id="statusText">データ読込中...</span>
+    <span>MSCI Japan Standard Index Monitor v2.0</span>
+  </div>
+</div>
+
+<script>
+// =============================================================================
+// グローバルデータ
+// =============================================================================
+let appData = null;
+let currentTab = 'additions';
+let sortState = { additions: { key: '', asc: true }, removals: { key: '', asc: true } };
+
+// =============================================================================
+// デモデータ（JSONファイルなしでも動作確認可能）
+// =============================================================================
+function generateDemoData() {
+  const now = new Date().toISOString();
+  const additions = [
+    {code:"1803",name:"清水建設",price:1250,market_cap:580000000000,yf_fif:0.72,estimated_fif:0.700,nikko_fif:0.70,fif_adj_market_cap:417600000000,estimated_fif_adj_market_cap:406000000000,adtv_value:3200000000,estimated_flow_amount:29232000000,estimated_flow_amount_fif:28420000000,estimated_flow_days:9.1,estimated_price_impact_pct:4.56,flow_direction:"買い",shareholder_details:[{name:"日本マスタートラスト信託銀行（信託口）",ratio:11.2,category:"G-free",is_free_float:true,reason:"信託銀行（年金・投信口）→ free-float"},{name:"自己株式",ratio:4.5,category:"D",is_free_float:false,reason:"自己株式 → non-free-float"},{name:"清水建設従業員持株会",ratio:2.1,category:"E",is_free_float:false,reason:"従業員持株会 → non-free-float"},{name:"日本生命保険相互会社",ratio:3.8,category:"F",is_free_float:false,reason:"保険会社 > 2% → non-free-float（日本特有ルール）"},{name:"大林組株式会社",ratio:3.2,category:"B",is_free_float:false,reason:"事業法人 ≥ 3% → non-free-float（持合い推定）"}]},
+    {code:"4062",name:"イビデン",price:4800,market_cap:670000000000,yf_fif:0.78,estimated_fif:0.750,nikko_fif:0.75,fif_adj_market_cap:522600000000,estimated_fif_adj_market_cap:502500000000,adtv_value:5100000000,estimated_flow_amount:36582000000,estimated_flow_amount_fif:35175000000,estimated_flow_days:7.2,estimated_price_impact_pct:3.58,flow_direction:"買い",shareholder_details:[]},
+    {code:"5831",name:"しずおかFG",price:1350,market_cap:520000000000,yf_fif:0.82,estimated_fif:0.800,nikko_fif:0.80,fif_adj_market_cap:426400000000,estimated_fif_adj_market_cap:416000000000,adtv_value:2800000000,estimated_flow_amount:29848000000,estimated_flow_amount_fif:29120000000,estimated_flow_days:10.7,estimated_price_impact_pct:5.33,flow_direction:"買い",shareholder_details:[]},
+    {code:"1944",name:"きんでん",price:2800,market_cap:420000000000,yf_fif:0.68,estimated_fif:0.675,nikko_fif:0.65,fif_adj_market_cap:285600000000,estimated_fif_adj_market_cap:283500000000,adtv_value:1900000000,estimated_flow_amount:19992000000,estimated_flow_amount_fif:19845000000,estimated_flow_days:10.5,estimated_price_impact_pct:5.26,flow_direction:"買い",shareholder_details:[]},
+    {code:"6525",name:"コクサイエレ",price:3500,market_cap:380000000000,yf_fif:0.85,estimated_fif:0.825,nikko_fif:0.85,fif_adj_market_cap:323000000000,estimated_fif_adj_market_cap:313500000000,adtv_value:4200000000,estimated_flow_amount:22610000000,estimated_flow_amount_fif:21945000000,estimated_flow_days:5.4,estimated_price_impact_pct:2.69,flow_direction:"買い",shareholder_details:[]},
+    {code:"5334",name:"特殊陶業",price:3100,market_cap:450000000000,yf_fif:0.75,estimated_fif:0.725,nikko_fif:0.75,fif_adj_market_cap:337500000000,estimated_fif_adj_market_cap:326250000000,adtv_value:3500000000,estimated_flow_amount:23625000000,estimated_flow_amount_fif:22837500000,estimated_flow_days:6.8,estimated_price_impact_pct:3.38,flow_direction:"買い",shareholder_details:[]},
+    {code:"6506",name:"安川電機",price:5200,market_cap:1380000000000,yf_fif:0.88,estimated_fif:0.875,nikko_fif:0.90,fif_adj_market_cap:1214400000000,estimated_fif_adj_market_cap:1207500000000,adtv_value:12000000000,estimated_flow_amount:85008000000,estimated_flow_amount_fif:84525000000,estimated_flow_days:7.1,estimated_price_impact_pct:3.54,flow_direction:"買い",shareholder_details:[]},
+    {code:"4004",name:"レゾナック",price:2600,market_cap:480000000000,yf_fif:0.73,estimated_fif:0.700,nikko_fif:0.70,fif_adj_market_cap:350400000000,estimated_fif_adj_market_cap:336000000000,adtv_value:3800000000,estimated_flow_amount:24528000000,estimated_flow_amount_fif:23520000000,estimated_flow_days:6.5,estimated_price_impact_pct:3.23,flow_direction:"買い",shareholder_details:[]},
+    {code:"2875",name:"東洋水産",price:10200,market_cap:550000000000,yf_fif:0.58,estimated_fif:0.550,nikko_fif:0.55,fif_adj_market_cap:319000000000,estimated_fif_adj_market_cap:302500000000,adtv_value:2100000000,estimated_flow_amount:22330000000,estimated_flow_amount_fif:21175000000,estimated_flow_days:10.6,estimated_price_impact_pct:5.32,flow_direction:"買い",shareholder_details:[]},
+    {code:"5838",name:"楽天銀行",price:3200,market_cap:500000000000,yf_fif:0.45,estimated_fif:0.425,nikko_fif:0.45,fif_adj_market_cap:225000000000,estimated_fif_adj_market_cap:212500000000,adtv_value:4500000000,estimated_flow_amount:15750000000,estimated_flow_amount_fif:14875000000,estimated_flow_days:3.5,estimated_price_impact_pct:1.75,flow_direction:"買い",shareholder_details:[]},
+    {code:"9501",name:"東京電力HD",price:520,market_cap:833000000000,yf_fif:0.80,estimated_fif:0.775,nikko_fif:0.80,fif_adj_market_cap:666400000000,estimated_fif_adj_market_cap:645575000000,adtv_value:8200000000,estimated_flow_amount:46648000000,estimated_flow_amount_fif:45190250000,estimated_flow_days:5.7,estimated_price_impact_pct:2.84,flow_direction:"買い",shareholder_details:[]},
+    {code:"5706",name:"三井金属",price:4500,market_cap:280000000000,yf_fif:0.70,estimated_fif:0.675,nikko_fif:0.70,fif_adj_market_cap:196000000000,estimated_fif_adj_market_cap:189000000000,adtv_value:2600000000,estimated_flow_amount:13720000000,estimated_flow_amount_fif:13230000000,estimated_flow_days:5.3,estimated_price_impact_pct:2.64,flow_direction:"買い",shareholder_details:[]},
+    {code:"3288",name:"オープンハウスG",price:4800,market_cap:450000000000,yf_fif:0.62,estimated_fif:0.600,nikko_fif:0.60,fif_adj_market_cap:279000000000,estimated_fif_adj_market_cap:270000000000,adtv_value:3400000000,estimated_flow_amount:19530000000,estimated_flow_amount_fif:18900000000,estimated_flow_days:5.7,estimated_price_impact_pct:2.87,flow_direction:"買い",shareholder_details:[]},
+    {code:"1942",name:"関電工",price:2200,market_cap:320000000000,yf_fif:0.70,estimated_fif:0.700,nikko_fif:0.70,fif_adj_market_cap:224000000000,estimated_fif_adj_market_cap:224000000000,adtv_value:1600000000,estimated_flow_amount:15680000000,estimated_flow_amount_fif:15680000000,estimated_flow_days:9.8,estimated_price_impact_pct:4.90,flow_direction:"買い",shareholder_details:[]}
+  ];
+
+  const removals = [
+    {code:"4704",name:"トレンドマイクロ",price:8200,market_cap:1150000000000,yf_fif:0.90,estimated_fif:0.900,nikko_fif:0.90,fif_adj_market_cap:1035000000000,estimated_fif_adj_market_cap:1035000000000,adtv_value:6800000000,estimated_flow_amount:-72450000000,estimated_flow_amount_fif:-72450000000,estimated_flow_days:10.7,estimated_price_impact_pct:5.33,flow_direction:"売り",shareholder_details:[]},
+    {code:"9023",name:"東京メトロ",price:1800,market_cap:1050000000000,yf_fif:0.50,estimated_fif:0.475,nikko_fif:0.50,fif_adj_market_cap:525000000000,estimated_fif_adj_market_cap:498750000000,adtv_value:5200000000,estimated_flow_amount:-36750000000,estimated_flow_amount_fif:-34912500000,estimated_flow_days:7.1,estimated_price_impact_pct:3.53,flow_direction:"売り",shareholder_details:[]},
+    {code:"9143",name:"SGHD",price:1500,market_cap:420000000000,yf_fif:0.72,estimated_fif:0.700,nikko_fif:0.70,fif_adj_market_cap:302400000000,estimated_fif_adj_market_cap:294000000000,adtv_value:2100000000,estimated_flow_amount:-21168000000,estimated_flow_amount_fif:-20580000000,estimated_flow_days:10.1,estimated_price_impact_pct:5.04,flow_direction:"売り",shareholder_details:[]},
+    {code:"4911",name:"資生堂",price:2800,market_cap:1120000000000,yf_fif:0.82,estimated_fif:0.800,nikko_fif:0.80,fif_adj_market_cap:918400000000,estimated_fif_adj_market_cap:896000000000,adtv_value:9500000000,estimated_flow_amount:-64288000000,estimated_flow_amount_fif:-62720000000,estimated_flow_days:6.8,estimated_price_impact_pct:3.38,flow_direction:"売り",shareholder_details:[]},
+    {code:"6869",name:"シスメックス",price:2900,market_cap:1250000000000,yf_fif:0.85,estimated_fif:0.850,nikko_fif:0.85,fif_adj_market_cap:1062500000000,estimated_fif_adj_market_cap:1062500000000,adtv_value:7200000000,estimated_flow_amount:-74375000000,estimated_flow_amount_fif:-74375000000,estimated_flow_days:10.3,estimated_price_impact_pct:5.16,flow_direction:"売り",shareholder_details:[]},
+    {code:"9042",name:"阪急阪神HD",price:4200,market_cap:1080000000000,yf_fif:0.70,estimated_fif:0.675,nikko_fif:0.70,fif_adj_market_cap:756000000000,estimated_fif_adj_market_cap:729000000000,adtv_value:4500000000,estimated_flow_amount:-52920000000,estimated_flow_amount_fif:-51030000000,estimated_flow_days:11.8,estimated_price_impact_pct:5.88,flow_direction:"売り",shareholder_details:[]},
+    {code:"1878",name:"大東建託",price:18500,market_cap:1290000000000,yf_fif:0.78,estimated_fif:0.775,nikko_fif:0.80,fif_adj_market_cap:1006200000000,estimated_fif_adj_market_cap:999750000000,adtv_value:5800000000,estimated_flow_amount:-70434000000,estimated_flow_amount_fif:-69982500000,estimated_flow_days:12.1,estimated_price_impact_pct:6.07,flow_direction:"売り",shareholder_details:[]},
+    {code:"3038",name:"神戸物産",price:3600,market_cap:980000000000,yf_fif:0.65,estimated_fif:0.625,nikko_fif:0.65,fif_adj_market_cap:637000000000,estimated_fif_adj_market_cap:612500000000,adtv_value:6100000000,estimated_flow_amount:-44590000000,estimated_flow_amount_fif:-42875000000,estimated_flow_days:7.3,estimated_price_impact_pct:3.65,flow_direction:"売り",shareholder_details:[]},
+    {code:"3088",name:"マツキヨココ",price:2200,market_cap:680000000000,yf_fif:0.72,estimated_fif:0.700,nikko_fif:0.70,fif_adj_market_cap:489600000000,estimated_fif_adj_market_cap:476000000000,adtv_value:3200000000,estimated_flow_amount:-34272000000,estimated_flow_amount_fif:-33320000000,estimated_flow_days:10.7,estimated_price_impact_pct:5.36,flow_direction:"売り",shareholder_details:[]},
+    {code:"9005",name:"東急",price:1900,market_cap:1150000000000,yf_fif:0.68,estimated_fif:0.650,nikko_fif:0.65,fif_adj_market_cap:782000000000,estimated_fif_adj_market_cap:747500000000,adtv_value:3800000000,estimated_flow_amount:-54740000000,estimated_flow_amount_fif:-52325000000,estimated_flow_days:14.4,estimated_price_impact_pct:7.20,flow_direction:"売り",shareholder_details:[]},
+    {code:"3092",name:"ZOZO",price:3400,market_cap:1050000000000,yf_fif:0.55,estimated_fif:0.525,nikko_fif:0.55,fif_adj_market_cap:577500000000,estimated_fif_adj_market_cap:551250000000,adtv_value:5800000000,estimated_flow_amount:-40425000000,estimated_flow_amount_fif:-38587500000,estimated_flow_days:7.0,estimated_price_impact_pct:3.49,flow_direction:"売り",shareholder_details:[]},
+    {code:"5201",name:"AGC",price:4800,market_cap:1100000000000,yf_fif:0.80,estimated_fif:0.775,nikko_fif:0.80,fif_adj_market_cap:880000000000,estimated_fif_adj_market_cap:852500000000,adtv_value:4200000000,estimated_flow_amount:-61600000000,estimated_flow_amount_fif:-59675000000,estimated_flow_days:14.7,estimated_price_impact_pct:7.33,flow_direction:"売り",shareholder_details:[]},
+    {code:"3064",name:"モノタロウ",price:1400,market_cap:700000000000,yf_fif:0.62,estimated_fif:0.600,nikko_fif:0.60,fif_adj_market_cap:434000000000,estimated_fif_adj_market_cap:420000000000,adtv_value:4800000000,estimated_flow_amount:-30380000000,estimated_flow_amount_fif:-29400000000,estimated_flow_days:6.3,estimated_price_impact_pct:3.16,flow_direction:"売り",shareholder_details:[]},
+    {code:"4204",name:"積水化学",price:2100,market_cap:960000000000,yf_fif:0.75,estimated_fif:0.725,nikko_fif:0.75,fif_adj_market_cap:720000000000,estimated_fif_adj_market_cap:696000000000,adtv_value:3600000000,estimated_flow_amount:-50400000000,estimated_flow_amount_fif:-48720000000,estimated_flow_days:14.0,estimated_price_impact_pct:7.00,flow_direction:"売り",shareholder_details:[]},
+    {code:"3626",name:"TIS",price:2600,market_cap:680000000000,yf_fif:0.80,estimated_fif:0.775,nikko_fif:0.80,fif_adj_market_cap:544000000000,estimated_fif_adj_market_cap:527000000000,adtv_value:3100000000,estimated_flow_amount:-38080000000,estimated_flow_amount_fif:-36890000000,estimated_flow_days:12.3,estimated_price_impact_pct:6.14,flow_direction:"売り",shareholder_details:[]},
+    {code:"4768",name:"大塚商会",price:5500,market_cap:750000000000,yf_fif:0.65,estimated_fif:0.625,nikko_fif:0.65,fif_adj_market_cap:487500000000,estimated_fif_adj_market_cap:468750000000,adtv_value:2800000000,estimated_flow_amount:-34125000000,estimated_flow_amount_fif:-32812500000,estimated_flow_days:12.2,estimated_price_impact_pct:6.09,flow_direction:"売り",shareholder_details:[]},
+    {code:"3391",name:"ツルハHD",price:8800,market_cap:480000000000,yf_fif:0.60,estimated_fif:0.575,nikko_fif:0.60,fif_adj_market_cap:288000000000,estimated_fif_adj_market_cap:276000000000,adtv_value:2200000000,estimated_flow_amount:-20160000000,estimated_flow_amount_fif:-19320000000,estimated_flow_days:9.2,estimated_price_impact_pct:4.58,flow_direction:"売り",shareholder_details:[]},
+    {code:"8951",name:"日本ビルファンド",price:550000,market_cap:780000000000,yf_fif:0.95,estimated_fif:0.950,nikko_fif:0.95,fif_adj_market_cap:741000000000,estimated_fif_adj_market_cap:741000000000,adtv_value:3500000000,estimated_flow_amount:-51870000000,estimated_flow_amount_fif:-51870000000,estimated_flow_days:14.8,estimated_price_impact_pct:7.41,flow_direction:"売り",shareholder_details:[]},
+    {code:"8729",name:"ソニーFG",price:3200,market_cap:520000000000,yf_fif:0.42,estimated_fif:0.400,nikko_fif:0.40,fif_adj_market_cap:218400000000,estimated_fif_adj_market_cap:208000000000,adtv_value:3800000000,estimated_flow_amount:-15288000000,estimated_flow_amount_fif:-14560000000,estimated_flow_days:4.0,estimated_price_impact_pct:2.01,flow_direction:"売り",shareholder_details:[]},
+    {code:"7272",name:"ヤマハ発動機",price:1400,market_cap:490000000000,yf_fif:0.78,estimated_fif:0.750,nikko_fif:0.75,fif_adj_market_cap:382200000000,estimated_fif_adj_market_cap:367500000000,adtv_value:4100000000,estimated_flow_amount:-26754000000,estimated_flow_amount_fif:-25725000000,estimated_flow_days:6.5,estimated_price_impact_pct:3.26,flow_direction:"売り",shareholder_details:[]}
+  ];
+
+  return {
+    meta: {
+      generated_at: now,
+      data_source: "demo",
+      passive_assumption: { standard_pct: 0.10, small_pct: 0.03, net_flow_pct: 0.07 },
+      next_qir: {
+        name: "2026年2月QIR",
+        announce: "2026-02-12",
+        effective: "2026-02-27",
+        days_to_announce: 0,
+        days_to_effective: 8
+      }
+    },
+    additions: additions,
+    removals: removals
+  };
+}
+
+// =============================================================================
+// データ読み込み
+// =============================================================================
+async function loadJSON() {
+  try {
+    const resp = await fetch('msci_data.json');
+    if (resp.ok) {
+      appData = await resp.json();
+      document.getElementById('statusText').textContent = 'msci_data.json を読み込みました';
+    } else {
+      throw new Error('JSON not found');
+    }
+  } catch(e) {
+    appData = generateDemoData();
+    document.getElementById('statusText').textContent = 'デモデータを使用中（msci_data.json が見つかりません）';
+  }
+  renderAll();
+}
+
+// =============================================================================
+// レンダリング
+// =============================================================================
+function renderAll() {
+  if (!appData) return;
+
+  // メタ情報
+  document.getElementById('genTime').textContent = '更新: ' + formatDateTime(appData.meta.generated_at);
+  document.getElementById('dataSource').textContent = 'データソース: ' + appData.meta.data_source;
+
+  // QIR
+  const qir = appData.meta.next_qir;
+  document.getElementById('qirName').textContent = qir.name;
+  document.getElementById('qirAnnounce').textContent = qir.announce;
+  document.getElementById('qirEffective').textContent = qir.effective;
+  document.getElementById('daysToAnnounce').textContent = qir.days_to_announce;
+  document.getElementById('daysToEffective').textContent = qir.days_to_effective;
+
+  const netPct = appData.meta.passive_assumption.net_flow_pct;
+  document.getElementById('netFlowPct').textContent = (netPct * 100).toFixed(0) + '%';
+
+  // カウント
+  document.getElementById('addCount').textContent = appData.additions.length;
+  document.getElementById('rmCount').textContent = appData.removals.length;
+
+  // テーブル描画
+  renderTable('additions', appData.additions);
+  renderTable('removals', appData.removals);
+  renderFIFCompare();
+}
+
+function renderTable(type, stocks) {
+  const tbody = document.getElementById(type === 'additions' ? 'additionsBody' : 'removalsBody');
+  tbody.innerHTML = '';
+
+  stocks.forEach((s, idx) => {
+    // メイン行
+    const tr = document.createElement('tr');
+    tr.dataset.code = s.code;
+    tr.dataset.name = s.name;
+
+    const isAdd = s.is_addition || type === 'additions';
+    const flowClass = isAdd ? 'num-positive' : 'num-negative';
+    const barClass = isAdd ? 'buy' : 'sell';
+
+    // フローバー幅（最大フローを100%として相対）
+    const maxFlow = Math.max(...stocks.map(x => Math.abs(x.estimated_flow_amount || 0)), 1);
+    const barWidth = Math.round(Math.abs(s.estimated_flow_amount || 0) / maxFlow * 80);
+
+    tr.innerHTML = `
+      <td><strong>${s.code}</strong></td>
+      <td>${s.name}</td>
+      <td>${formatNum(s.price, 0)}</td>
+      <td>${formatOku(s.market_cap)}</td>
+      <td>
+        <span class="fif-badge yf">yf ${formatFIF(s.yf_fif)}</span>
+        <span class="fif-badge est">推 ${formatFIF(s.estimated_fif)}</span>
+        <span class="fif-badge nk">日 ${formatFIF(s.nikko_fif)}</span>
+      </td>
+      <td>${formatOku(s.fif_adj_market_cap)}</td>
+      <td>${formatOku(s.adtv_value)}</td>
+      <td class="${flowClass}">
+        ${formatOku(s.estimated_flow_amount)}
+        <span class="flow-bar ${barClass}" style="width:${barWidth}px"></span>
+      </td>
+      <td class="${s.estimated_flow_days > 10 ? 'num-warn' : ''}">${s.estimated_flow_days ? s.estimated_flow_days.toFixed(1) + '日' : '-'}</td>
+      <td><button class="expand-btn" onclick="toggleDetail('${type}',${idx})">FIF詳細</button></td>
+    `;
+    tbody.appendChild(tr);
+
+    // FIF詳細行（非表示）
+    const detailTr = document.createElement('tr');
+    detailTr.className = 'fif-detail-row hidden';
+    detailTr.id = `detail-${type}-${idx}`;
+    detailTr.innerHTML = `<td colspan="10">${buildFIFDetail(s)}</td>`;
+    tbody.appendChild(detailTr);
+  });
+}
+
+function buildFIFDetail(stock) {
+  const details = stock.shareholder_details || [];
+  let html = '<div class="fif-detail-content">';
+  html += `<h4>${stock.code} ${stock.name} — FIF推定根拠</h4>`;
+
+  // サマリカード
+  html += '<div class="fif-summary-grid">';
+  html += `<div class="fif-summary-card"><div class="label">yfinance FIF</div><div class="value" style="color:var(--accent-light)">${formatFIF(stock.yf_fif)}</div></div>`;
+  html += `<div class="fif-summary-card"><div class="label">推定FIF</div><div class="value" style="color:var(--green)">${formatFIF(stock.estimated_fif)}</div></div>`;
+  html += `<div class="fif-summary-card"><div class="label">日興予想FIF</div><div class="value" style="color:var(--yellow)">${formatFIF(stock.nikko_fif)}</div></div>`;
+
+  // FIF差分のフローインパクト
+  if (stock.estimated_flow_amount && stock.estimated_flow_amount_fif) {
+    const diff = stock.estimated_flow_amount_fif - stock.estimated_flow_amount;
+    const diffOku = (diff / 1e8).toFixed(1);
+    const diffClass = diff >= 0 ? 'color:var(--green)' : 'color:var(--red)';
+    html += `<div class="fif-summary-card"><div class="label">FIF差分のフロー影響</div><div class="value" style="${diffClass}">${diff >= 0 ? '+' : ''}${diffOku}億</div></div>`;
+  }
+  html += '</div>';
+
+  // 株主分類テーブル
+  if (details.length > 0) {
+    html += '<table class="sh-table"><thead><tr><th>判定</th><th>カテゴリ</th><th>株主名</th><th>保有比率</th><th>分類理由</th></tr></thead><tbody>';
+    details.forEach(sh => {
+      const cls = sh.is_free_float ? 'sh-free' : 'sh-nonfree';
+      const label = sh.is_free_float ? 'FREE' : 'NON-FREE';
+      html += `<tr>
+        <td class="${cls}"><strong>${label}</strong></td>
+        <td>${sh.category || '-'}</td>
+        <td>${sh.name}</td>
+        <td>${sh.ratio ? sh.ratio.toFixed(1) + '%' : '-'}</td>
+        <td style="font-size:0.78rem;color:var(--text-muted)">${sh.reason || ''}</td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+  } else {
+    html += '<p style="color:var(--text-muted);font-size:0.85rem">株主分類データなし（四季報CSV/EDINETデータの取込後に表示されます）</p>';
+  }
+
+  html += '</div>';
+  return html;
+}
+
+function renderFIFCompare() {
+  const tbody = document.getElementById('fifCompareBody');
+  tbody.innerHTML = '';
+
+  const all = [
+    ...appData.additions.map(s => ({...s, category: '追加'})),
+    ...appData.removals.map(s => ({...s, category: '除外'}))
+  ];
+
+  all.forEach(s => {
+    const tr = document.createElement('tr');
+    const yfFif = s.yf_fif || 0;
+    const estFif = s.estimated_fif || 0;
+    const diff = estFif ? (yfFif - estFif) : null;
+    const diffClass = diff > 0 ? 'num-positive' : diff < 0 ? 'num-negative' : '';
+
+    // フロー差分（yfinanceベースと推定FIFベースの差）
+    const flowDiff = (s.estimated_flow_amount && s.estimated_flow_amount_fif)
+      ? s.estimated_flow_amount_fif - s.estimated_flow_amount : null;
+
+    tr.innerHTML = `
+      <td>${s.category === '追加' ? '<span class="num-positive">追加</span>' : '<span class="num-negative">除外</span>'}</td>
+      <td><strong>${s.code}</strong></td>
+      <td>${s.name}</td>
+      <td>${formatFIF(s.yf_fif)}</td>
+      <td>${formatFIF(s.estimated_fif)}</td>
+      <td>${formatFIF(s.nikko_fif)}</td>
+      <td class="${diffClass}">${diff !== null ? (diff >= 0 ? '+' : '') + diff.toFixed(3) : '-'}</td>
+      <td class="${flowDiff > 0 ? 'num-positive' : flowDiff < 0 ? 'num-negative' : ''}">${flowDiff !== null ? (flowDiff / 1e8).toFixed(1) + '億' : '-'}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// =============================================================================
+// UI操作
+// =============================================================================
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+    const tabs = ['additions', 'removals', 'fif-overview'];
+    btn.classList.toggle('active', tabs[i] === tab);
+  });
+  document.querySelectorAll('.tab-content').forEach(el => {
+    el.classList.toggle('active', el.id === 'tab-' + tab);
+  });
+}
+
+function toggleDetail(type, idx) {
+  const row = document.getElementById(`detail-${type}-${idx}`);
+  if (row) row.classList.toggle('hidden');
+}
+
+function filterTable(query) {
+  const q = query.toLowerCase();
+  document.querySelectorAll('#additionsBody tr, #removalsBody tr').forEach(tr => {
+    if (tr.classList.contains('fif-detail-row')) return;
+    const code = (tr.dataset.code || '').toLowerCase();
+    const name = (tr.dataset.name || '').toLowerCase();
+    const match = !q || code.includes(q) || name.includes(q);
+    tr.style.display = match ? '' : 'none';
+    // 対応する詳細行も非表示
+    const nextRow = tr.nextElementSibling;
+    if (nextRow && nextRow.classList.contains('fif-detail-row') && !match) {
+      nextRow.classList.add('hidden');
+    }
+  });
+}
+
+function sortTable(type, key) {
+  const state = sortState[type];
+  if (state.key === key) {
+    state.asc = !state.asc;
+  } else {
+    state.key = key;
+    state.asc = true;
+  }
+
+  const data = type === 'additions' ? appData.additions : appData.removals;
+  data.sort((a, b) => {
+    const va = a[key] ?? 0;
+    const vb = b[key] ?? 0;
+    if (typeof va === 'string') return state.asc ? va.localeCompare(vb) : vb.localeCompare(va);
+    return state.asc ? va - vb : vb - va;
+  });
+
+  renderTable(type, data);
+}
+
+function exportCSV() {
+  if (!appData) return;
+  const all = [
+    ...appData.additions.map(s => ({...s, category: '追加候補'})),
+    ...appData.removals.map(s => ({...s, category: '除外候補'}))
+  ];
+
+  const cols = ['category','code','name','price','market_cap','yf_fif','estimated_fif','nikko_fif',
+    'fif_adj_market_cap','estimated_fif_adj_market_cap','adtv_value',
+    'estimated_flow_amount','estimated_flow_amount_fif','estimated_flow_days','estimated_price_impact_pct'];
+  const headers = ['区分','コード','銘柄名','株価','時価総額','yfinance FIF','推定FIF','日興FIF',
+    'FF時価(yf)','FF時価(推定)','ADTV','フロー(yf)','フロー(推定)','フロー日数','インパクト%'];
+
+  let csv = '\uFEFF' + headers.join(',') + '\n';
+  all.forEach(s => {
+    csv += cols.map(c => {
+      const v = s[c];
+      if (v === null || v === undefined) return '';
+      if (typeof v === 'string' && v.includes(',')) return '"' + v + '"';
+      return v;
+    }).join(',') + '\n';
+  });
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'msci_monitor_export.csv'; a.click();
+  URL.revokeObjectURL(url);
+}
+
+// =============================================================================
+// ユーティリティ
+// =============================================================================
+function formatNum(n, digits) {
+  if (n === null || n === undefined) return '-';
+  return Number(n).toLocaleString('ja-JP', { maximumFractionDigits: digits || 0 });
+}
+
+function formatOku(n) {
+  if (n === null || n === undefined) return '-';
+  const oku = n / 1e8;
+  if (Math.abs(oku) >= 10000) return (oku / 10000).toFixed(1) + '兆';
+  return oku.toFixed(0) + '億';
+}
+
+function formatFIF(f) {
+  if (f === null || f === undefined) return '-';
+  return f.toFixed(3);
+}
+
+function formatDateTime(iso) {
+  if (!iso) return '-';
+  const d = new Date(iso);
+  return d.toLocaleString('ja-JP');
+}
+
+// =============================================================================
+// 初期化
+// =============================================================================
+document.addEventListener('DOMContentLoaded', loadJSON);
+</script>
+</body>
+</html>
